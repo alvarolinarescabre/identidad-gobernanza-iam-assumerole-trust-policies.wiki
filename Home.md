@@ -39,9 +39,6 @@ Description: >
 
 Resources:
 
-  ## ============================================
-  ## Bucket de prueba sobre el que el rol tendra permisos elevados
-  ## ============================================
   BucketGestionado:
     Type: 'AWS::S3::Bucket'
     Properties:
@@ -55,24 +52,7 @@ Resources:
         RestrictPublicBuckets: true
 
   ## ============================================
-  ## Usuario BASE: permisos minimos, solo puede asumir el rol
-  ## ============================================
-  OperadorBaseUser:
-    Type: 'AWS::IAM::User'
-    Properties:
-      UserName: 'operador-base'
-      Policies:
-        - PolicyName: 'PermitirSoloAsumirRol'
-          PolicyDocument:
-            Version: '2012-10-17'
-            Statement:
-              - Sid: 'PermitirAssumeRole'
-                Effect: Allow
-                Action: 'sts:AssumeRole'
-                Resource: !GetAtt RolGestorS3Temporal.Arn
-
-  ## ============================================
-  ## ROL: permisos elevados, solo asumibles bajo condiciones estrictas
+  ## ROL: se crea PRIMERO, con el ARN del usuario construido manualmente
   ## ============================================
   RolGestorS3Temporal:
     Type: 'AWS::IAM::Role'
@@ -86,10 +66,10 @@ Resources:
           - Sid: 'PermitirAsuncionDesdeOperadorBase'
             Effect: Allow
             Principal:
-              AWS: !GetAtt OperadorBaseUser.Arn
+              ## ARN construido manualmente - rompe la dependencia circular
+              AWS: !Sub 'arn:aws:iam::${AWS::AccountId}:user/operador-base'
             Action: 'sts:AssumeRole'
             Condition:
-              ## Exige un nombre de sesion con un patron especifico, para trazabilidad
               StringLike:
                 'sts:RoleSessionName': 'operador-base-*'
       Policies:
@@ -104,6 +84,23 @@ Resources:
                 Resource:
                   - !GetAtt BucketGestionado.Arn
                   - !Sub '${BucketGestionado.Arn}/*'
+
+  ## ============================================
+  ## Usuario BASE: se crea DESPUES, ahora sin ciclo
+  ## ============================================
+  OperadorBaseUser:
+    Type: 'AWS::IAM::User'
+    Properties:
+      UserName: 'operador-base'
+      Policies:
+        - PolicyName: 'PermitirSoloAsumirRol'
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: 'PermitirAssumeRole'
+                Effect: Allow
+                Action: 'sts:AssumeRole'
+                Resource: !GetAtt RolGestorS3Temporal.Arn
 
 Outputs:
   OperadorBaseUserName:
