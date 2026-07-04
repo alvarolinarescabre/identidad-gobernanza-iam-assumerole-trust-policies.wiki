@@ -52,10 +52,19 @@ Resources:
         RestrictPublicBuckets: true
 
   ## ============================================
-  ## ROL: se crea PRIMERO, con el ARN del usuario construido manualmente
+  ## Usuario BASE: se crea PRIMERO, sin ninguna politica todavia
+  ## ============================================
+  OperadorBaseUser:
+    Type: 'AWS::IAM::User'
+    Properties:
+      UserName: 'operador-base'
+
+  ## ============================================
+  ## ROL: se crea DESPUES, referenciando el usuario ya existente via GetAtt
   ## ============================================
   RolGestorS3Temporal:
     Type: 'AWS::IAM::Role'
+    DependsOn: OperadorBaseUser
     Properties:
       RoleName: 'RolGestorS3Temporal'
       Description: 'Rol que otorga permisos completos sobre un bucket especifico, solo de forma temporal'
@@ -66,8 +75,7 @@ Resources:
           - Sid: 'PermitirAsuncionDesdeOperadorBase'
             Effect: Allow
             Principal:
-              ## ARN construido manualmente - rompe la dependencia circular
-              AWS: !Sub 'arn:aws:iam::${AWS::AccountId}:user/operador-base'
+              AWS: !GetAtt OperadorBaseUser.Arn
             Action: 'sts:AssumeRole'
             Condition:
               StringLike:
@@ -86,21 +94,21 @@ Resources:
                   - !Sub '${BucketGestionado.Arn}/*'
 
   ## ============================================
-  ## Usuario BASE: se crea DESPUES, ahora sin ciclo
+  ## Politica del usuario: se crea AL FINAL, como recurso separado,
+  ## una vez que el rol ya existe - esto rompe el ciclo de verdad
   ## ============================================
-  OperadorBaseUser:
-    Type: 'AWS::IAM::User'
+  PoliticaAssumeRoleParaOperadorBase:
+    Type: 'AWS::IAM::UserPolicy'
     Properties:
-      UserName: 'operador-base'
-      Policies:
-        - PolicyName: 'PermitirSoloAsumirRol'
-          PolicyDocument:
-            Version: '2012-10-17'
-            Statement:
-              - Sid: 'PermitirAssumeRole'
-                Effect: Allow
-                Action: 'sts:AssumeRole'
-                Resource: !GetAtt RolGestorS3Temporal.Arn
+      UserName: !Ref OperadorBaseUser
+      PolicyName: 'PermitirSoloAsumirRol'
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: 'PermitirAssumeRole'
+            Effect: Allow
+            Action: 'sts:AssumeRole'
+            Resource: !GetAtt RolGestorS3Temporal.Arn
 
 Outputs:
   OperadorBaseUserName:
