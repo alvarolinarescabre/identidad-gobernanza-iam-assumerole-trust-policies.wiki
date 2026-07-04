@@ -59,7 +59,7 @@ Resources:
     Properties:
       RoleName: 'RolGestorS3Temporal'
       Description: 'Rol que otorga permisos completos sobre un bucket especifico, solo de forma temporal'
-      MaxSessionDuration: 1800
+      MaxSessionDuration: 3600
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -116,7 +116,7 @@ Outputs:
 - **`Principal: AWS: !GetAtt OperadorBaseUser.Arn`** en la trust policy — esto restringe quién puede asumir el rol a un único usuario específico, identificado por su ARN completo, no por cuenta genérica (`root`).
 - **`Condition: StringLike: sts:RoleSessionName`** — exige que, al asumir el rol, quien lo haga use un nombre de sesión que empiece por `operador-base-`. Esto no es solo cosmético: aparece en los logs de CloudTrail, permitiendo distinguir **qué proceso o persona concreta** usó el rol en cada ocasión, algo crítico cuando varias identidades pueden asumir el mismo rol.
 - **`OperadorBaseUser` no tiene NINGÚN permiso de S3 directo** — su única capacidad relacionada con S3 es `sts:AssumeRole` hacia el rol específico. Todos los permisos reales de S3 viven exclusivamente en `RolGestorS3Temporal`.
-- **`MaxSessionDuration: 1800`** — 30 minutos, deliberadamente corto para esta práctica, para poder observar la expiración de las credenciales sin esperar mucho tiempo.
+- **`MaxSessionDuration: 3600`** — 60 minutos, deliberadamente corto para esta práctica, para poder observar la expiración de las credenciales sin esperar mucho tiempo.
 
 ## Paso 2: Desplegar
 
